@@ -10,6 +10,7 @@
     document.getElementById("nodata").hidden = false;
     return;
   }
+  var applications = window.SIGNAL_APPLICATIONS || [];
 
   var COLORS = {
     sold: "#1f5fd6", handled: "#4b7bbf", clean: "#2e9e6b",
@@ -27,11 +28,13 @@
 
   var byId = {};
   D.visits.forEach(function (v) { byId[v.visit_id] = v; });
+  var applicationByVisit = {};
+  applications.forEach(function (item) { applicationByVisit[item.visit_id] = item; });
 
   var availableDates = dateRange.bounds(D.visits);
   var state = {
     dateFrom: availableDates.min, dateTo: availableDates.max,
-    preset: "all", village: "", manager: "", bucket: ""
+    preset: "all", village: "", manager: "", bucket: "", applicationKind: ""
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -79,6 +82,14 @@
       return dateRange.includes(v.date, state.dateFrom, state.dateTo) &&
         (!state.village || v.village === state.village) &&
         (!state.manager || v.manager === state.manager);
+    });
+  }
+
+  function currentApplications() {
+    return applications.filter(function (item) {
+      return dateRange.includes(item.date, state.dateFrom, state.dateTo) &&
+        (!state.village || item.village === state.village) &&
+        (!state.manager || item.manager === state.manager);
     });
   }
 
@@ -242,11 +253,83 @@
     }).join("");
   }
 
+  function renderApplicationTiles(rows) {
+    var open = rows.filter(function (item) { return item.status !== "completed"; }).length;
+    var count = function (kind) {
+      return rows.filter(function (item) { return item.kind === kind; }).length;
+    };
+    var service = count("service") + count("setup");
+    var tiles = [
+      [rows.length, "всего заявок"],
+      [open, "ещё требуют действия"],
+      [count("connection"), "подключений"],
+      [service, "выездов и настроек"],
+      [count("callback"), "нужно перезвонить"],
+      [rows.length - open, "выполнено в офисе"]
+    ];
+    $("application-tiles").innerHTML = tiles.map(function (tile) {
+      return '<div class="tile"><b>' + tile[0] + '</b><span>' + tile[1] + "</span></div>";
+    }).join("");
+  }
+
+  function renderApplicationChips(rows) {
+    var labels = {
+      connection: "Подключение", service: "Выезд мастера", setup: "Настройка",
+      callback: "Перезвонить", billing: "Списания", retention: "Отключение",
+      referral: "Рекомендация"
+    };
+    var counts = {};
+    rows.forEach(function (item) { counts[item.kind] = (counts[item.kind] || 0) + 1; });
+    var chips = [{ key: "", label: "Все", count: rows.length }];
+    Object.keys(labels).forEach(function (key) {
+      if (counts[key]) chips.push({ key: key, label: labels[key], count: counts[key] });
+    });
+    $("application-chips").innerHTML = chips.map(function (chip) {
+      return '<button class="chip' + (state.applicationKind === chip.key ? " on" : "") +
+        '" data-request-kind="' + chip.key + '">' + chip.label +
+        ' <span class="n">' + chip.count + "</span></button>";
+    }).join("");
+  }
+
+  function renderApplications(rows) {
+    renderApplicationTiles(rows);
+    renderApplicationChips(rows);
+    $("applications-tab-count").textContent = rows.length;
+    var shown = rows.filter(function (item) {
+      return !state.applicationKind || item.kind === state.applicationKind;
+    });
+    shown.sort(visitOrder.newestFirst);
+    $("application-count").textContent = shown.length + " из " + rows.length;
+    if (!shown.length) {
+      $("application-rows").innerHTML = '<tr><td colspan="8" class="empty">' +
+        "Под эти условия не попала ни одна заявка.</td></tr>";
+      return;
+    }
+    $("application-rows").innerHTML = shown.map(function (item) {
+      var visit = byId[item.visit_id] || {};
+      var number = item.external_number
+        ? '<span class="request-number">№ ' + esc(item.external_number) + "</span> " : "";
+      return '<tr data-id="' + esc(item.visit_id) + '">' +
+        "<td>" + esc(visit.date_label || item.date) + "<br><span class='muted'>" +
+          esc(item.started_at) + "</span></td>" +
+        "<td>" + esc(item.customer_name || "Имя не названо") + "</td>" +
+        "<td>" + esc(item.address || "—") + "</td>" +
+        '<td class="phone">' + esc(item.phone || "—") + "</td>" +
+        "<td><b>" + esc(item.request) + "</b><br><span class='muted'>" +
+          esc(item.kind_label) + "</span></td>" +
+        '<td class="promise">' + number + esc(item.promise || "Обещание не проговорено") + "</td>" +
+        '<td><span class="request-status ' + esc(item.status) + '">' +
+          esc(item.status_label) + "</span></td>" +
+        "<td>" + esc(item.manager) + "</td></tr>";
+    }).join("");
+  }
+
   /* ---- панель разбора ------------------------------------------------- */
 
   function openVisit(id) {
     var v = byId[id];
     if (!v) return;
+    var application = applicationByVisit[id];
     var ev = {};
     function mark(list, why) {
       (list || []).forEach(function (i) { ev[i] = why; });
@@ -257,12 +340,21 @@
     if (v.break_point) mark([v.break_point.turn_idx], "точка перелома");
     if (v.overreach) mark(v.overreach.evidence, "сделано лишнее");
     if (v.mood) mark(v.mood.evidence, "настроение");
+    if (application) mark(application.evidence_turns, "данные заявки");
 
     var html = "<h3>" + esc(v.visit_type_label || "Визит") + "</h3>" +
       '<div class="who">' + esc(v.date_label) + " · " + esc(v.weekday_label) + " · " +
       esc(v.started_at) + " · " + esc(v.village) + " · " + esc(v.manager) +
       (v.confidence && v.confidence !== "high"
         ? ' · <span class="badge warn">тип определён неуверенно</span>' : "") + "</div>";
+
+    if (application) {
+      html += '<div class="request-detail"><b>' + esc(application.request) + "</b>" +
+        "<span>" + esc(application.customer_name || "Имя не названо") + " · " +
+        esc(application.address || "адрес не назван") + " · " +
+        esc(application.phone || "телефон не назван") + "</span>" +
+        "<span>" + esc(application.promise || "Обещание не проговорено") + "</span></div>";
+    }
 
     if (v.analyzed) {
       html += '<p><span class="badge" style="border-color:' + COLORS[v.bucket] + ";color:" +
@@ -333,6 +425,16 @@
     renderVillages(rows);
     renderChips(counts);
     renderTable(rows);
+    renderApplications(currentApplications());
+  }
+
+  function switchView(name) {
+    var applicationsActive = name === "applications";
+    $("overview-view").hidden = applicationsActive;
+    $("applications-view").hidden = !applicationsActive;
+    $("overview-tab").setAttribute("aria-selected", applicationsActive ? "false" : "true");
+    $("applications-tab").setAttribute("aria-selected", applicationsActive ? "true" : "false");
+    $("panel").hidden = true;
   }
 
   function updateDateRange(changed) {
@@ -369,8 +471,24 @@
     state.bucket = c.dataset.b;
     draw();
   });
+  document.querySelector(".view-tabs").addEventListener("click", function (e) {
+    var tab = e.target.closest("button[data-view]");
+    if (tab) switchView(tab.dataset.view);
+  });
+  $("application-chips").addEventListener("click", function (e) {
+    var chip = e.target.closest("button[data-request-kind]");
+    if (!chip) return;
+    state.applicationKind = chip.dataset.requestKind;
+    draw();
+  });
   $("rows").addEventListener("click", function (e) {
     var tr = e.target.closest("tr");
+    if (!tr) return;
+    [].forEach.call(this.children, function (x) { x.classList.toggle("sel", x === tr); });
+    openVisit(tr.dataset.id);
+  });
+  $("application-rows").addEventListener("click", function (e) {
+    var tr = e.target.closest("tr[data-id]");
     if (!tr) return;
     [].forEach.call(this.children, function (x) { x.classList.toggle("sel", x === tr); });
     openVisit(tr.dataset.id);

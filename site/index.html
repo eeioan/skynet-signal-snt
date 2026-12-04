@@ -42,7 +42,16 @@
   <select id="manager" aria-label="Менеджер"><option value="">Все менеджеры</option></select>
 </nav>
 
-<main class="wrap">
+<div class="wrap view-tabs" role="tablist" aria-label="Раздел панели">
+  <button id="overview-tab" type="button" role="tab" data-view="overview"
+          aria-controls="overview-view" aria-selected="true">Обзор</button>
+  <button id="applications-tab" type="button" role="tab" data-view="applications"
+          aria-controls="applications-view" aria-selected="false">
+    Заявки <span id="applications-tab-count"></span>
+  </button>
+</div>
+
+<main class="wrap" id="overview-view" role="tabpanel" aria-labelledby="overview-tab">
 
   <section class="tiles" id="tiles" aria-label="Сводка"></section>
 
@@ -86,6 +95,30 @@
   </section>
 </main>
 
+<main class="wrap" id="applications-view" role="tabpanel"
+      aria-labelledby="applications-tab" hidden>
+  <section class="tiles" id="application-tiles" aria-label="Сводка по заявкам"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Заявки <span class="count" id="application-count"></span></h2>
+        <p class="hint">Данные взяты из разговоров. Нажмите на строку, чтобы проверить исходные реплики.</p>
+      </div>
+      <div class="chips" id="application-chips"></div>
+    </div>
+    <div class="table-scroll">
+      <table id="applications-table">
+        <thead><tr>
+          <th>Дата</th><th>Клиент</th><th>Адрес</th><th>Телефон</th>
+          <th>Что сделать</th><th>Что обещали</th><th>Статус</th><th>Менеджер</th>
+        </tr></thead>
+        <tbody id="application-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
 <aside class="panel" id="panel" hidden aria-live="polite">
   <div class="panel-inner">
     <button class="close" id="close" aria-label="Закрыть">×</button>
@@ -103,6 +136,7 @@
 </div>
 
 <script src="data/dataset.js"></script>
+<script src="data/requests.js"></script>
 <script src="date-range.js"></script>
 <script src="visit-order.js"></script>
 <script src="app.js"></script>

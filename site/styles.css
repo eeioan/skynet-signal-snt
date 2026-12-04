@@ -86,6 +86,21 @@ select {
 }
 select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* --- вкладки ---------------------------------------------------------- */
+
+.view-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }
+.view-tabs button {
+  appearance: none; border: 0; border-bottom: 2px solid transparent;
+  background: transparent; color: var(--muted); padding: 12px 2px 10px;
+  font: inherit; font-weight: 640; cursor: pointer;
+}
+.view-tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+#applications-tab-count {
+  display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px;
+  border-radius: 999px; background: var(--soft); font-size: 11px; line-height: 20px;
+}
+[hidden] { display: none !important; }
+
 /* --- плитки ------------------------------------------------------------ */
 
 .tiles {
@@ -189,6 +204,21 @@ tbody tr:has(td.empty) { cursor: default; background: none; }
 .mood-up { color: var(--clean); }
 .mood-down { color: var(--failed); }
 .mood-flat { color: var(--muted); }
+.muted { color: var(--muted); font-size: 12px; }
+#applications-table { min-width: 1160px; }
+#applications-table td { max-width: 250px; }
+#applications-table td.promise { min-width: 220px; }
+#applications-table td.phone { white-space: nowrap; }
+.request-number {
+  display: inline-block; color: var(--accent); font-weight: 640; white-space: nowrap;
+}
+.request-status {
+  display: inline-block; border-radius: 999px; padding: 2px 8px;
+  background: var(--soft); color: var(--muted); font-size: 11px; white-space: nowrap;
+}
+.request-status.callback { background: #fff3d4; color: #8a6500; }
+.request-status.completed { background: #e7f6ee; color: #18764b; }
+.request-status.created, .request-status.scheduled { background: #eaf0fc; color: #174ca8; }
 
 /* --- панель разбора ---------------------------------------------------- */
 
@@ -207,6 +237,12 @@ tbody tr:has(td.empty) { cursor: default; background: none; }
 }
 .panel h3 { margin: 0 0 2px; font-size: 16px; }
 .panel .who { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+.request-detail {
+  display: grid; gap: 4px; margin: 12px 0 16px; padding: 12px;
+  border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--r); font-size: 13px;
+}
+.request-detail span { color: var(--muted); }
 .panel h4 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 
 .finding { border-left: 2px solid var(--undersold); padding: 6px 0 6px 10px; margin-bottom: 8px; font-size: 13px; }

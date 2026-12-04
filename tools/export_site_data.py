@@ -233,6 +233,8 @@ def main() -> None:
     (OUT / "dataset.json").write_text(text, encoding="utf-8")
     (OUT / "dataset.js").write_text("window.SIGNAL_DATA = " + text + ";\n",
                                     encoding="utf-8")
+    from tools.export_service_requests import export_service_requests
+    export_service_requests(OUT / "dataset.json", OUT)
     print("визитов %d, разобрано %d, дней %d, недель %d" % (
         len(rows), data["totals"]["analyzed"], len(by_day), len(by_week)))
     print("%.0f КБ -> %s" % (len(text) / 1024, OUT / "dataset.js"))
