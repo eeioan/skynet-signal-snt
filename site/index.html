@@ -30,7 +30,13 @@
       <input id="date-to" type="date" aria-label="Конечная дата">
     </label>
   </div>
-  <button class="range-reset" id="range-reset" type="button">Весь период</button>
+  <div class="range-presets" id="range-presets" role="group" aria-label="Быстрый выбор периода">
+    <button type="button" data-range-preset="yesterday">Вчера</button>
+    <button type="button" data-range-preset="week">Неделя</button>
+    <button type="button" data-range-preset="fortnight">2 недели</button>
+    <button type="button" data-range-preset="month">Месяц</button>
+    <button type="button" data-range-preset="all" class="on" aria-pressed="true">Весь период</button>
+  </div>
   <span class="spacer"></span>
   <select id="village" aria-label="Посёлок"><option value="">Все посёлки</option></select>
   <select id="manager" aria-label="Менеджер"><option value="">Все менеджеры</option></select>

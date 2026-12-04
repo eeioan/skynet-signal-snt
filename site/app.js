@@ -30,7 +30,7 @@
   var availableDates = dateRange.bounds(D.visits);
   var state = {
     dateFrom: availableDates.min, dateTo: availableDates.max,
-    village: "", manager: "", bucket: ""
+    preset: "all", village: "", manager: "", bucket: ""
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -62,6 +62,11 @@
     });
     $("date-from").value = state.dateFrom;
     $("date-to").value = state.dateTo;
+    [].forEach.call($("range-presets").children, function (button) {
+      var active = button.dataset.rangePreset === state.preset;
+      button.classList.toggle("on", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
   }
 
   syncDateInputs();
@@ -338,14 +343,22 @@
     );
     state.dateFrom = next.start;
     state.dateTo = next.end;
+    state.preset = "";
     syncDateInputs();
     draw();
   }
   $("date-from").addEventListener("change", function () { updateDateRange("start"); });
   $("date-to").addEventListener("change", function () { updateDateRange("end"); });
-  $("range-reset").addEventListener("click", function () {
-    state.dateFrom = availableDates.min;
-    state.dateTo = availableDates.max;
+  $("range-presets").addEventListener("click", function (e) {
+    var button = e.target.closest("button[data-range-preset]");
+    if (!button) return;
+    var name = button.dataset.rangePreset;
+    var next = dateRange.preset(
+      availableDates.max, name, availableDates.min, availableDates.max
+    );
+    state.dateFrom = next.start;
+    state.dateTo = next.end;
+    state.preset = name;
     syncDateInputs();
     draw();
   });
