@@ -80,6 +80,10 @@ python -m http.server 8000 --directory site
 
 Затем откройте <http://localhost:8000>.
 
+В панели период задаётся двумя календарями `С` и `По`. Обе выбранные даты
+включаются в расчёт; KPI, графики, карточки СНТ и список визитов пересчитываются
+по одному диапазону. Кнопка `Весь период` возвращает полный набор данных.
+
 Полная инструкция: [docs/quickstart.md](docs/quickstart.md).
 
 ## Проверка
@@ -90,6 +94,7 @@ python -m http.server 8000 --directory site
 python -m pytest -q
 python tools\check_isolation.py
 python eval\score.py --by-village
+node --test site\tests\*.test.cjs
 ```
 
 Если менялся только интерфейс или документация, допустим релевантный набор

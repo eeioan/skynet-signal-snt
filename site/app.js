@@ -18,13 +18,20 @@
   var BUCKET = {};
   D.buckets_meta.forEach(function (b) { BUCKET[b.key] = b; });
 
+  var dateRange = window.SIGNAL_DATE_RANGE;
+  if (!dateRange) {
+    document.getElementById("nodata").hidden = false;
+    return;
+  }
+
   var byId = {};
   D.visits.forEach(function (v) { byId[v.visit_id] = v; });
 
-  /* anchor — визит, вокруг которого крутится выбор периода. Он не меняется
-     при переключении шкалы, поэтому день → месяц → неделя возвращает в ту же
-     точку календаря, а не в начало месяца. */
-  var state = { grain: "week", period: null, anchor: null, village: "", manager: "", bucket: "" };
+  var availableDates = dateRange.bounds(D.visits);
+  var state = {
+    dateFrom: availableDates.min, dateTo: availableDates.max,
+    village: "", manager: "", bucket: ""
+  };
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) {
@@ -48,48 +55,23 @@
       '<option value="' + esc(m.name) + '">' + esc(m.name) + "</option>");
   });
 
-  /* К какому дню, неделе и месяцу относится каждый визит. Нужно, чтобы при
-     смене шкалы остаться на том же месте календаря, а не прыгать в конец. */
-  var owner = { day: {}, week: {}, month: {} };
-  Object.keys(owner).forEach(function (grain) {
-    D.periods[grain].forEach(function (p) {
-      p.visit_ids.forEach(function (id) { owner[grain][id] = p.key; });
+  function syncDateInputs() {
+    [$("date-from"), $("date-to")].forEach(function (input) {
+      input.min = availableDates.min;
+      input.max = availableDates.max;
     });
-  });
-
-  function periodByKey(grain, key) {
-    return D.periods[grain].filter(function (p) { return p.key === key; })[0];
+    $("date-from").value = state.dateFrom;
+    $("date-to").value = state.dateTo;
   }
 
-  function firstVisitOf(grain, key) {
-    var p = key ? periodByKey(grain, key) : null;
-    return p && p.visit_ids.length ? p.visit_ids[0] : null;
-  }
-
-  function fillPeriods(selected) {
-    var list = D.periods[state.grain];
-    $("period").innerHTML =
-      '<option value="">Весь период</option>' +
-      list.map(function (p) {
-        return '<option value="' + esc(p.key) + '">' + esc(p.label) +
-          " · " + p.metrics.visits + "</option>";
-      }).join("");
-    state.period = selected && periodByKey(state.grain, selected) ? selected : "";
-    $("period").value = state.period;
-  }
+  syncDateInputs();
 
   /* ---- выборка -------------------------------------------------------- */
 
   function currentVisits() {
-    var rows;
-    if (state.period) {
-      var p = D.periods[state.grain].filter(function (x) { return x.key === state.period; })[0];
-      rows = p ? p.visit_ids.map(function (id) { return byId[id]; }) : [];
-    } else {
-      rows = D.visits.slice();
-    }
-    return rows.filter(function (v) {
-      return (!state.village || v.village === state.village) &&
+    return D.visits.filter(function (v) {
+      return dateRange.includes(v.date, state.dateFrom, state.dateTo) &&
+        (!state.village || v.village === state.village) &&
         (!state.manager || v.manager === state.manager);
     });
   }
@@ -239,8 +221,8 @@
        посёлку дают ноль строк. Молча пустая таблица выглядит как поломка. */
     if (!shown.length) {
       $("rows").innerHTML = '<tr><td colspan="8" class="empty">' +
-        "Под эти условия не попал ни один визит. Снимите фильтр или выберите " +
-        "в списке «Весь период».</td></tr>";
+        "Под эти условия не попал ни один визит. Снимите фильтр или расширьте " +
+        "диапазон дат.</td></tr>";
       return;
     }
     $("rows").innerHTML = shown.slice(0, 400).map(function (v) {
@@ -349,29 +331,22 @@
     renderTable(rows);
   }
 
-  $("grain").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-grain]");
-    if (!b || b.dataset.grain === state.grain) return;
-
-    /* Раньше клик по шкале только перезаполнял список периодов, а выбор
-       сбрасывал на «весь период» — цифры на экране не менялись, и кнопка
-       выглядела сломанной. Теперь шкала сама открывает период: тот, в
-       который попадает уже открытый отрезок, а если смотрели всё целиком —
-       последний по календарю. Вернуться ко всем данным можно пунктом
-       «Весь период» в списке рядом. */
-    var anchor = state.anchor;
-    state.grain = b.dataset.grain;
-    [].forEach.call(this.children, function (x) {
-      x.classList.toggle("on", x === b);
-      x.setAttribute("aria-selected", x === b ? "true" : "false");
-    });
-    var list = D.periods[state.grain];
-    fillPeriods((anchor && owner[state.grain][anchor]) || list[list.length - 1].key);
+  function updateDateRange(changed) {
+    var next = dateRange.normalize(
+      $("date-from").value, $("date-to").value,
+      availableDates.min, availableDates.max, changed
+    );
+    state.dateFrom = next.start;
+    state.dateTo = next.end;
+    syncDateInputs();
     draw();
-  });
-  $("period").addEventListener("change", function () {
-    state.period = this.value;
-    state.anchor = firstVisitOf(state.grain, this.value);
+  }
+  $("date-from").addEventListener("change", function () { updateDateRange("start"); });
+  $("date-to").addEventListener("change", function () { updateDateRange("end"); });
+  $("range-reset").addEventListener("click", function () {
+    state.dateFrom = availableDates.min;
+    state.dateTo = availableDates.max;
+    syncDateInputs();
     draw();
   });
   $("village").addEventListener("change", function () { state.village = this.value; draw(); });
@@ -403,6 +378,5 @@
     if (e.key === "Escape") $("panel").hidden = true;
   });
 
-  fillPeriods();
   draw();
 })();

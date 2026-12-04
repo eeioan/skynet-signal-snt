@@ -50,15 +50,27 @@ body {
 }
 .spacer { flex: 1 1 auto; }
 
-.grain { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.grain button {
-  appearance: none; border: 0; background: var(--bg); color: var(--muted);
-  padding: 7px 14px; font: inherit; cursor: pointer;
-  transition: background .12s ease, color .12s ease;
+.date-range {
+  display: inline-flex; align-items: flex-end; gap: 8px;
+  border: 1px solid var(--line); border-radius: var(--r);
+  padding: 5px 9px 6px; background: var(--bg);
 }
-.grain button + button { border-left: 1px solid var(--line); }
-.grain button:hover { background: var(--soft); }
-.grain button.on { background: var(--ink); color: #fff; }
+.date-range label { display: grid; gap: 1px; }
+.date-range label span {
+  color: var(--muted); font-size: 10px; font-weight: 650;
+  line-height: 1; text-transform: uppercase; letter-spacing: .05em;
+}
+.date-range input {
+  appearance: none; border: 0; background: transparent; color: var(--ink);
+  padding: 0; min-height: 24px; font: inherit; cursor: pointer;
+}
+.date-range-separator { color: var(--muted); padding-bottom: 3px; }
+.range-reset {
+  appearance: none; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--bg); color: var(--muted); padding: 7px 11px;
+  font: inherit; cursor: pointer;
+}
+.range-reset:hover { background: var(--soft); color: var(--ink); }
 
 select {
   appearance: none; font: inherit; color: var(--ink);
@@ -66,7 +78,7 @@ select {
   border: 1px solid var(--line); border-radius: var(--r);
   padding: 7px 28px 7px 10px; cursor: pointer; max-width: 230px;
 }
-select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* --- плитки ------------------------------------------------------------ */
 
@@ -218,6 +230,9 @@ code { background: var(--soft); padding: 1px 5px; border-radius: 3px; }
 @media (max-width: 860px) {
   .cards { grid-template-columns: 1fr; }
   .controls { position: static; }
+  .date-range { flex: 1 1 100%; justify-content: center; }
+  .date-range label { flex: 1 1 0; }
+  .date-range input { width: 100%; }
   select { max-width: 100%; flex: 1 1 140px; }
   .spacer { display: none; }
 }

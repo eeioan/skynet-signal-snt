@@ -19,12 +19,18 @@
 </header>
 
 <nav class="wrap controls" aria-label="Период">
-  <div class="grain" role="tablist" id="grain">
-    <button role="tab" aria-selected="false" data-grain="day">День</button>
-    <button role="tab" aria-selected="true" data-grain="week" class="on">Неделя</button>
-    <button role="tab" aria-selected="false" data-grain="month">Месяц</button>
+  <div class="date-range" role="group" aria-label="Диапазон дат">
+    <label>
+      <span>С</span>
+      <input id="date-from" type="date" aria-label="Начальная дата">
+    </label>
+    <span class="date-range-separator" aria-hidden="true">—</span>
+    <label>
+      <span>По</span>
+      <input id="date-to" type="date" aria-label="Конечная дата">
+    </label>
   </div>
-  <select id="period" aria-label="Выбор периода"></select>
+  <button class="range-reset" id="range-reset" type="button">Весь период</button>
   <span class="spacer"></span>
   <select id="village" aria-label="Посёлок"><option value="">Все посёлки</option></select>
   <select id="manager" aria-label="Менеджер"><option value="">Все менеджеры</option></select>
@@ -91,6 +97,7 @@
 </div>
 
 <script src="data/dataset.js"></script>
+<script src="date-range.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
