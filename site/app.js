@@ -19,7 +19,8 @@
   D.buckets_meta.forEach(function (b) { BUCKET[b.key] = b; });
 
   var dateRange = window.SIGNAL_DATE_RANGE;
-  if (!dateRange) {
+  var visitOrder = window.SIGNAL_VISIT_ORDER;
+  if (!dateRange || !visitOrder) {
     document.getElementById("nodata").hidden = false;
     return;
   }
@@ -218,9 +219,7 @@
 
   function renderTable(rows) {
     var shown = rows.filter(function (v) { return !state.bucket || v.bucket === state.bucket; });
-    shown.sort(function (a, b) {
-      return a.date === b.date ? (a.started_at < b.started_at ? -1 : 1) : (a.date < b.date ? -1 : 1);
-    });
+    shown.sort(visitOrder.newestFirst);
     $("rowcount").textContent = shown.length + " из " + rows.length;
     /* Пустая выборка встречается часто: день с двумя визитами плюс фильтр по
        посёлку дают ноль строк. Молча пустая таблица выглядит как поломка. */
@@ -230,7 +229,7 @@
         "диапазон дат.</td></tr>";
       return;
     }
-    $("rows").innerHTML = shown.slice(0, 400).map(function (v) {
+    $("rows").innerHTML = shown.map(function (v) {
       var b = v.bucket ? BUCKET[v.bucket] : null;
       return '<tr data-id="' + esc(v.visit_id) + '">' +
         "<td>" + esc(v.date_label) + "</td><td>" + esc(v.started_at) + "</td>" +
