@@ -15,6 +15,13 @@
     <p class="lead">Разбор очных консультаций в мобильном офисе. Каждое замечание
       агента привязано к номеру реплики — его видно в расшифровке и можно проверить глазами.</p>
     <p class="meta" id="meta"></p>
+    <div class="account-bar">
+      <label for="account">Кабинет</label>
+      <select id="account" aria-label="Кабинет"></select>
+      <span class="account-hint" id="account-hint"></span>
+      <span class="spacer"></span>
+      <button type="button" id="import-open" class="ghost">Импорт разговоров</button>
+    </div>
   </div>
 </header>
 
@@ -54,6 +61,17 @@
 <main class="wrap" id="overview-view" role="tabpanel" aria-labelledby="overview-tab">
 
   <section class="tiles" id="tiles" aria-label="Сводка"></section>
+
+  <section class="card oversight" id="oversight" hidden>
+    <div class="card-head">
+      <div>
+        <h2>Косяки <span class="count" id="oversight-count"></span></h2>
+        <p class="hint">Видно только менеджеру. Сверху — то, что уже стоило компании клиента:
+          заявка закрыта, мастер не приехал, человек вернулся.</p>
+      </div>
+    </div>
+    <div id="oversight-list"></div>
+  </section>
 
   <section class="cards">
     <article class="card">
@@ -103,15 +121,18 @@
     <div class="card-head">
       <div>
         <h2>Заявки <span class="count" id="application-count"></span></h2>
-        <p class="hint">Данные взяты из разговоров. Нажмите на строку, чтобы проверить исходные реплики.</p>
+        <p class="hint">Реестр по посёлкам, внутри — от новых к старым. Галочка и срок
+          правятся прямо в строке; нажмите на строку, чтобы открыть чек-лист, разговор
+          целиком и что ещё можно предложить.</p>
       </div>
       <div class="chips" id="application-chips"></div>
     </div>
     <div class="table-scroll">
       <table id="applications-table">
         <thead><tr>
-          <th>Дата</th><th>Клиент</th><th>Адрес</th><th>Телефон</th>
-          <th>Что сделать</th><th>Что обещали</th><th>Статус</th><th>Менеджер</th>
+          <th class="pick" title="Выполнена">✓</th>
+          <th>Дата</th><th>Клиент</th><th>Телефон</th><th>Адрес</th>
+          <th>Что сделать</th><th>Срок</th><th>Статус</th><th>Посёлок</th>
         </tr></thead>
         <tbody id="application-rows"></tbody>
       </table>
@@ -126,6 +147,93 @@
   </div>
 </aside>
 
+<div class="modal" id="import-modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="import-title" aria-modal="true">
+    <button class="close" id="import-close" aria-label="Закрыть">×</button>
+    <h3 id="import-title">Импорт разговоров</h3>
+    <p class="hint">Панель читает уже расшифрованный текст. Запись и распознавание
+      голоса делаются до неё, разбор — агентом на машине с пайплайном.</p>
+
+    <h4>1. Ключ GigaChat</h4>
+    <p>Нужен, чтобы агент разбирал загруженные разговоры. Где взять:
+      <span class="path">developers.sber.ru → GigaChat API → ваш проект →
+      «Сгенерировать новый Client Secret»</span>. Скопируйте строку
+      <span class="path">Authorization key</span> — это base64, одной строкой.</p>
+    <div class="token-row">
+      <input id="token" type="password" placeholder="Authorization key" autocomplete="off">
+      <button type="button" id="token-save" class="action">Сохранить</button>
+      <button type="button" id="token-forget" class="ghost" hidden>Забыть</button>
+    </div>
+    <p class="muted" id="token-status"></p>
+    <p class="muted">Ключ остаётся в этом браузере и никуда не уходит: у страницы нет
+      сервера. Для разбора положите тот же ключ в <span class="path">.env</span> рядом
+      с пайплайном — строкой <span class="path">GIGACHAT_API_KEY=…</span> — и запустите
+      <span class="path">python tools/run_shift.py</span>.</p>
+
+    <h4>2. Файл с разговорами</h4>
+    <div class="import-row">
+      <input id="import-file" type="file" accept=".json,application/json">
+      <button type="button" id="import-sample-asr" class="ghost">Пример: расшифровка</button>
+      <button type="button" id="import-sample-analysis" class="ghost">Пример: разбор</button>
+    </div>
+    <textarea id="import-paste" rows="3" placeholder="…или вставьте JSON сюда"></textarea>
+    <div class="import-row">
+      <button type="button" id="import-paste-apply" class="action">Загрузить вставленное</button>
+      <button type="button" id="import-forget" class="ghost">Убрать загруженное</button>
+    </div>
+    <p class="import-result" id="import-result"></p>
+
+    <h4>3. Форматы</h4>
+    <p>Файл подписывает себя полем <span class="path">format</span>, чтобы два формата
+      не путались. Повторная загрузка того же файла ничего не удваивает: склейка идёт
+      по <span class="path">visit_id</span>.</p>
+
+    <p class="format-caption">После расшифровки голоса — разбора ещё нет, визиты встают
+      в очередь с пометкой «ждёт разбора»:</p>
+<pre class="format">{
+  "format": "skynet-signal/conversations",
+  "version": 1,
+  "shifts": [{
+    "shift_id": "duplino-2026-12-08",
+    "village": "СНТ Дуплино",
+    "date": "2026-12-08",
+    "manager": "Зотова",
+    "visits": [{
+      "visit_id": "duplino-2026-12-08-v01",
+      "started_at": "10:15",
+      "turns": [
+        { "idx": 0, "speaker": "manager", "text": "Здравствуйте, SkyNet." },
+        { "idx": 1, "speaker": "visitor", "text": "У нас интернета нет." }
+      ]
+    }]
+  }]
+}</pre>
+
+    <p class="format-caption">После разбора агентом — готовые карточки визитов и заявок,
+      попадают в панель целиком:</p>
+<pre class="format">{
+  "format": "skynet-signal/analysis",
+  "version": 1,
+  "visits": [{ "visit_id": "…", "date": "2026-12-10", "village": "…",
+               "turns": [...], "analyzed": true, "visit_type": "service_request",
+               "outcome": "ticket", "bucket": "handled", "gaps": [...],
+               "mood": { "at_start": "calm", "at_end": "satisfied" } }],
+  "requests": [{ "request_id": "…", "visit_id": "…", "address": "Луговая, дом 2",
+                 "phone": "+7 911 261-44-73", "external_number": "5140",
+                 "kind": "service", "status": "scheduled",
+                 "evidence_turns": [3, 5, 7] }]
+}</pre>
+
+    <h4>4. Ветка: постоянная запись микрофона</h4>
+    <p>Сейчас смену приносят файлом. Следующий шаг — вагончик пишет микрофон весь
+      день сам: запись режется на разговоры по паузам длиннее тридцати секунд,
+      реплики разводятся по голосам, на выходе получается ровно тот же
+      <span class="path">skynet-signal/conversations</span>, и панель пополняется без
+      ручной загрузки. Браузер для этого не годится: ему нужен защищённый адрес и
+      открытая вкладка, поэтому запись — задача приложения в вагончике.</p>
+  </div>
+</div>
+
 <footer class="wrap foot">
   <p>Посёлки, имена, адреса и разговоры — учебные. Цены и условия услуг настоящие,
      с сайта skynet.ru. Разбор выполнен моделью, разметка для проверки собрана отдельно.</p>
@@ -137,8 +245,12 @@
 
 <script src="data/dataset.js"></script>
 <script src="data/requests.js"></script>
+<script src="data/inbox.js"></script>
 <script src="date-range.js"></script>
 <script src="visit-order.js"></script>
+<script src="accounts.js"></script>
+<script src="followups.js"></script>
+<script src="import.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

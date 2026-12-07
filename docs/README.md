@@ -25,6 +25,7 @@ API используйте `site/`; для загрузки и анализа н
 | [git-workflow.md](git-workflow.md) | Практические команды Git для этого репозитория |
 | [audio.md](audio.md) | Нарезка длинной записи, голоса и ограничения звукового слоя |
 | [p1-period-analytics.md](p1-period-analytics.md) | Анализ нескольких смен и периода |
+| [panel-accounts-inbox.md](panel-accounts-inbox.md) | Кабинеты, реестр заявок, косяки и импорт разговоров в `site/` |
 | [learning.md](learning.md) | Похожие консультации и наблюдение после инструктажа |
 | [data/README.md](../data/README.md) | Состав датасета и граница закрытой разметки |
 | [web/README.md](../web/README.md) | Альтернативный статический UI-прототип |

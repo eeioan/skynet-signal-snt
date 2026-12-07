@@ -205,10 +205,6 @@ tbody tr:has(td.empty) { cursor: default; background: none; }
 .mood-down { color: var(--failed); }
 .mood-flat { color: var(--muted); }
 .muted { color: var(--muted); font-size: 12px; }
-#applications-table { min-width: 1160px; }
-#applications-table td { max-width: 250px; }
-#applications-table td.promise { min-width: 220px; }
-#applications-table td.phone { white-space: nowrap; }
 .request-number {
   display: inline-block; color: var(--accent); font-weight: 640; white-space: nowrap;
 }
@@ -265,6 +261,169 @@ tbody tr:has(td.empty) { cursor: default; background: none; }
 .foot { color: var(--muted); font-size: 12px; padding: 22px 20px 40px; border-top: 1px solid var(--line); margin-top: 24px; }
 .nodata { padding: 40px 20px; color: var(--failed); }
 code { background: var(--soft); padding: 1px 5px; border-radius: 3px; }
+
+/* --- кабинет ------------------------------------------------------------ */
+
+/* hidden должен выигрывать у display: flex, иначе окно импорта не закрыть. */
+[hidden] { display: none !important; }
+
+.account-bar {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px;
+}
+.account-bar label { font-size: 13px; color: var(--muted); }
+.account-hint { font-size: 12px; color: var(--muted); }
+
+button.ghost, button.action, button.link {
+  appearance: none; font: inherit; font-size: 13px; cursor: pointer;
+  border-radius: var(--r); padding: 6px 12px;
+  transition: background .12s ease, border-color .12s ease;
+}
+button.ghost { border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button.ghost:hover { background: var(--soft); }
+button.action { border: 1px solid var(--ink); background: var(--ink); color: #fff; }
+button.action:hover { background: #000; }
+button.action.undo { border-color: var(--line); background: var(--bg); color: var(--muted); }
+button.link {
+  border: 0; background: none; color: var(--accent); padding: 0; text-align: left;
+}
+button.link:hover { text-decoration: underline; }
+
+/* --- косяки у менеджера -------------------------------------------------- */
+
+.oversight { border-color: #e6cdc8; }
+.issue {
+  border-left: 2px solid var(--line); padding: 8px 0 8px 12px;
+  margin-bottom: 8px; cursor: pointer;
+}
+.issue:hover { background: var(--soft); }
+.issue b { display: block; font-size: 14px; }
+.issue p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+.issue-where {
+  float: right; font-size: 11px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
+}
+/* Самый дорогой случай набран крупнее остальных намеренно: менеджер должен
+   увидеть его первым, не вчитываясь. */
+.issue-claim_after_close {
+  border-left-color: var(--failed); background: #fdf3f1;
+  border-radius: var(--r); padding: 12px 14px; margin-bottom: 10px;
+}
+.issue-claim_after_close b { font-size: 16px; color: var(--failed); }
+.issue-claim_after_close p { color: var(--ink); }
+.issue-no_request { border-left-color: var(--undersold); }
+.issue-summary { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+
+/* --- реестр заявок ------------------------------------------------------- */
+
+#applications-table { min-width: 1080px; }
+#applications-table td { vertical-align: top; }
+/* Шапка держится на месте: реестр длинный, колонки надо видеть всегда. */
+#applications-table thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--bg);
+}
+#applications-table td:nth-child(2) { white-space: nowrap; }
+#applications-table th.pick, #applications-table td.pick {
+  width: 28px; padding-right: 0; text-align: center;
+}
+#applications-table td.pick input { width: 16px; height: 16px; cursor: pointer; }
+#applications-table td.address { font-weight: 640; min-width: 180px; }
+#applications-table td.phone { white-space: nowrap; }
+#applications-table td.due { white-space: nowrap; }
+#applications-table td.due input {
+  font: inherit; font-size: 12px; padding: 2px 4px;
+  border: 1px solid var(--line); border-radius: var(--r); color: var(--ink);
+  background: var(--bg);
+}
+#applications-table td.due input:hover { border-color: var(--accent); }
+/* Заголовок посёлка внутри реестра: мастер едет по посёлку, а не по датам. */
+#applications-table tr.group td {
+  padding: 16px 0 6px; border-bottom: 1px solid var(--ink);
+  font-size: 12px; font-weight: 640; text-transform: uppercase; letter-spacing: .04em;
+}
+#applications-table tr.group { cursor: default; background: none; }
+#applications-table tr.group .count {
+  font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted);
+}
+#applications-table tr.row-claim td { background: #fdf3f1; }
+#applications-table tr.row-claim td:first-child { box-shadow: inset 2px 0 0 var(--failed); }
+.request-status.done { background: #e7f6ee; color: #18764b; }
+.request-status.open { background: #eaf0fc; color: #174ca8; }
+.request-status.overdue { background: #fdecea; color: #a3291a; }
+.request-status.archive { background: var(--soft); color: var(--muted); }
+.flag {
+  display: inline-block; font-size: 11px; border-radius: 999px; padding: 1px 7px;
+  background: #fdecea; color: #a3291a; white-space: nowrap;
+}
+.when-row { display: flex; gap: 10px; align-items: center; }
+.when-row input {
+  font: inherit; font-size: 13px; padding: 4px 8px;
+  border: 1px solid var(--line); border-radius: var(--r); color: var(--ink);
+}
+
+/* --- панель заявки ------------------------------------------------------- */
+
+.claim-banner {
+  border: 1px solid var(--failed); border-radius: var(--r);
+  background: #fdf3f1; padding: 10px 12px; margin: 10px 0 14px;
+}
+.claim-banner b { color: var(--failed); }
+.claim-banner p { margin: 4px 0 0; font-size: 13px; }
+
+.checklist { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.checklist li {
+  display: flex; gap: 9px; padding: 6px 0; border-bottom: 1px solid var(--line);
+}
+.checklist li:last-child { border-bottom: 0; }
+.checklist b { width: 12px; flex: 0 0 auto; }
+.checklist .yes b { color: var(--clean); }
+.checklist .no b { color: var(--failed); }
+.extras { margin: 0; padding-left: 18px; font-size: 13px; }
+.extras li { padding: 3px 0; }
+.when { font-size: 13px; }
+.when.bad { color: var(--failed); }
+.dialog { border-top: 1px solid var(--line); padding-top: 6px; }
+
+/* --- окно импорта -------------------------------------------------------- */
+
+.modal {
+  position: fixed; inset: 0; z-index: 30; display: flex; padding: 24px 16px;
+  background: rgba(22, 24, 28, .45); overflow-y: auto;
+}
+.modal-card {
+  background: var(--bg); border-radius: var(--r); width: 100%; max-width: 720px;
+  margin: auto; padding: 20px 24px 28px;
+}
+.modal-card h3 { margin: 0 0 4px; font-size: 17px; }
+.modal-card h4 {
+  margin: 22px 0 6px; font-size: 13px; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--muted);
+}
+.modal-card p { margin: 6px 0; font-size: 13px; }
+.token-row, .import-row {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0;
+}
+.token-row input[type="password"] {
+  flex: 1 1 260px; font: inherit; font-size: 13px; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: var(--r); color: var(--ink);
+}
+#import-paste {
+  width: 100%; font: inherit; font-size: 12px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: var(--r); resize: vertical;
+}
+#import-file { font-size: 12px; max-width: 100%; }
+.import-result { font-size: 13px; color: var(--clean); min-height: 18px; }
+.import-result.bad { color: var(--failed); }
+.format-caption { color: var(--muted); font-size: 12px; margin: 14px 0 4px; }
+pre.format {
+  margin: 0; padding: 10px 12px; background: var(--soft);
+  border: 1px solid var(--line); border-radius: var(--r);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px; line-height: 1.45; overflow-x: auto;
+}
+.path {
+  background: var(--soft); border-radius: 3px; padding: 1px 5px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px;
+}
 
 @media (min-width: 620px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1000px) { .tiles { grid-template-columns: repeat(6, 1fr); } }
