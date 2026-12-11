@@ -108,6 +108,14 @@ def metrics(rows: list[dict]) -> dict:
     }
 
 
+def analyzed_at() -> str:
+    """Дата последнего прогона агента — по самому свежему файлу в out/."""
+    stamps = [path.stat().st_mtime for path in (ROOT / "out").glob("*.json")]
+    if not stamps:
+        return ""
+    return datetime.datetime.fromtimestamp(max(stamps)).isoformat(timespec="seconds")
+
+
 def main() -> None:
     script = load_script()
     outcomes = script["outcomes"]
@@ -210,6 +218,9 @@ def main() -> None:
 
     data = {
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        # Когда работал агент, а не когда собрали файл: перевыгрузка панели не
+        # должна выдавать старый разбор за свежий.
+        "analyzed_at": analyzed_at(),
         "source": "настоящие разборы из out/, данные из data/shifts",
         "totals": metrics(rows),
         "buckets_meta": [{"key": k, "label": n, "hint": h} for k, n, h in BUCKETS],
@@ -235,6 +246,10 @@ def main() -> None:
                                     encoding="utf-8")
     from tools.export_service_requests import export_service_requests
     export_service_requests(OUT / "dataset.json", OUT)
+    # Панель сверяет разговоры с тем же скриптом, что и агент. Выгружаем его
+    # здесь же, иначе вкладка «Скрипт» однажды разойдётся с config/script.yaml.
+    from tools.export_script import main as export_script
+    export_script()
     print("визитов %d, разобрано %d, дней %d, недель %d" % (
         len(rows), data["totals"]["analyzed"], len(by_day), len(by_week)))
     print("%.0f КБ -> %s" % (len(text) / 1024, OUT / "dataset.js"))

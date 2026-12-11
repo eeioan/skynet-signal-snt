@@ -9,23 +9,43 @@
 </head>
 <body>
 
-<header class="top">
-  <div class="wrap">
-    <div class="brand">SkyNet&nbsp;Signal</div>
-    <p class="lead">Разбор очных консультаций в мобильном офисе. Каждое замечание
-      агента привязано к номеру реплики — его видно в расшифровке и можно проверить глазами.</p>
-    <p class="meta" id="meta"></p>
-    <div class="account-bar">
-      <label for="account">Кабинет</label>
-      <select id="account" aria-label="Кабинет"></select>
-      <span class="account-hint" id="account-hint"></span>
-      <span class="spacer"></span>
-      <button type="button" id="import-open" class="ghost">Импорт разговоров</button>
-    </div>
-  </div>
-</header>
+<div class="shell">
 
-<nav class="wrap controls" aria-label="Период">
+<aside class="side">
+  <div class="side-top">
+    <div class="brand">SkyNet&nbsp;Signal</div>
+    <p class="side-lead">Разбор очных консультаций в мобильном офисе</p>
+  </div>
+
+  <nav class="view-tabs" role="tablist" aria-label="Раздел панели">
+    <button id="overview-tab" type="button" role="tab" data-view="overview"
+            aria-controls="overview-view" aria-selected="true">Обзор</button>
+    <button id="applications-tab" type="button" role="tab" data-view="applications"
+            aria-controls="applications-view" aria-selected="false">
+      Заявки <span id="applications-tab-count"></span>
+    </button>
+    <button id="script-tab" type="button" role="tab" data-view="script"
+            aria-controls="script-view" aria-selected="false">
+      Скрипт <span id="script-tab-count"></span>
+    </button>
+  </nav>
+
+  <div class="side-block">
+    <label for="account">Кабинет</label>
+    <select id="account" aria-label="Кабинет"></select>
+    <p class="account-hint" id="account-hint"></p>
+  </div>
+
+  <div class="side-block">
+    <button type="button" id="import-open" class="ghost wide">Импорт разговоров</button>
+  </div>
+
+  <p class="meta" id="meta"></p>
+</aside>
+
+<div class="main">
+
+<nav class="controls" aria-label="Период">
   <div class="date-range" role="group" aria-label="Диапазон дат">
     <label>
       <span>С</span>
@@ -49,16 +69,10 @@
   <select id="manager" aria-label="Менеджер"><option value="">Все менеджеры</option></select>
 </nav>
 
-<div class="wrap view-tabs" role="tablist" aria-label="Раздел панели">
-  <button id="overview-tab" type="button" role="tab" data-view="overview"
-          aria-controls="overview-view" aria-selected="true">Обзор</button>
-  <button id="applications-tab" type="button" role="tab" data-view="applications"
-          aria-controls="applications-view" aria-selected="false">
-    Заявки <span id="applications-tab-count"></span>
-  </button>
-</div>
+<main id="overview-view" role="tabpanel" aria-labelledby="overview-tab">
 
-<main class="wrap" id="overview-view" role="tabpanel" aria-labelledby="overview-tab">
+  <p class="lead">Каждое замечание агента привязано к номеру реплики — его видно
+    в расшифровке и можно проверить глазами.</p>
 
   <section class="tiles" id="tiles" aria-label="Сводка"></section>
 
@@ -113,8 +127,7 @@
   </section>
 </main>
 
-<main class="wrap" id="applications-view" role="tabpanel"
-      aria-labelledby="applications-tab" hidden>
+<main id="applications-view" role="tabpanel" aria-labelledby="applications-tab" hidden>
   <section class="tiles" id="application-tiles" aria-label="Сводка по заявкам"></section>
 
   <section class="card">
@@ -139,6 +152,103 @@
     </div>
   </section>
 </main>
+
+<main id="script-view" role="tabpanel" aria-labelledby="script-tab" hidden>
+  <section class="tiles" id="script-tiles" aria-label="Сводка по скрипту"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Скрипт обслуживания <span class="count" id="script-source"></span></h2>
+        <p class="hint">Агент сверяет с этим скриптом каждый разговор. Загрузите свой —
+          панель покажет слабые места уже по нему; чтобы по нему же пошёл разбор,
+          скрипт надо отдать пайплайну.</p>
+      </div>
+      <div class="import-row">
+        <input id="script-file" type="file" accept=".json,.txt,.md">
+        <button type="button" id="script-download" class="ghost">Скачать для агента</button>
+        <button type="button" id="script-reset" class="ghost" hidden>Вернуть эталонный</button>
+      </div>
+    </div>
+    <p class="import-result" id="script-result"></p>
+    <details class="howto">
+      <summary>Формат и как подключить к агенту</summary>
+      <p>Панель принимает два вида файла.</p>
+      <p><b>JSON</b> формата <span class="path">skynet-signal/script</span> — тот,
+        что лежит в <span class="path">site/data/script.json</span>. Только он едет
+        обратно к агенту без потерь: в нём есть идентификаторы этапов, по которым
+        считается статистика.</p>
+<pre class="format">{
+  "format": "skynet-signal/script",
+  "version": 1,
+  "stages": [{
+    "id": "address",
+    "name": "Адрес подключения",
+    "must": "Уточнил СНТ, улицу и номер участка",
+    "applies_to": ["all_business"],
+    "phrases": ["Назовите, пожалуйста, СНТ, улицу и номер участка."],
+    "why": "Без адреса некуда отправить монтажника"
+  }]
+}</pre>
+      <p><b>Текст</b> — скрипт в том виде, в каком его обычно присылают: строка-заголовок
+        этапа, под ней «Обязательно: …», «Зачем: …» и фразы списком через дефис. Этапы
+        такого файла панель покажет, но статистика по новым шагам появится только после
+        перезапуска разбора.</p>
+<pre class="format">## Адрес подключения
+Обязательно: уточнить СНТ, улицу и номер участка
+Зачем: без адреса некуда отправить монтажника
+- Назовите, пожалуйста, СНТ, улицу и номер участка.</pre>
+      <p>Чтобы по новому скрипту работал сам агент: нажмите
+        <span class="path">Скачать для агента</span> и выполните</p>
+<pre class="format">python tools/import_script.py script.json
+python tools/export_script.py</pre>
+      <p>Первая команда кладёт скрипт в <span class="path">config/script.yaml</span>
+        (прежний сохраняется рядом как <span class="path">script.yaml.bak</span>),
+        вторая возвращает его в панель. После этого разбор новых смен идёт по нему.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Слабые места <span class="count" id="weak-count"></span></h2>
+        <p class="hint">Доля разговоров, где шаг был применим, а агент отметил пропуск
+          или половину. Нажмите на строку — покажу примеры с репликами.</p>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table id="weak-table">
+        <thead><tr>
+          <th>Этап</th><th class="num">Применим</th><th class="num">Пропущен</th>
+          <th class="num">Наполовину</th><th class="num">Доля провалов</th>
+          <th>Где тяжелее всего</th>
+        </tr></thead>
+        <tbody id="weak-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Особенности по посёлкам</h2>
+    <p class="hint">Один скрипт ломается в разных местах. Здесь — чем посёлок
+      отличается от среднего по этому же шагу.</p>
+    <div id="geo-notes" class="village-grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>Текст скрипта</h2>
+    <p class="hint">То, с чем агент сравнивает разговор. Порядок этапов — как в файле.</p>
+    <div id="script-stages" class="stage-list"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Посёлки, имена, адреса и разговоры — учебные. Цены и условия услуг настоящие,
+     с сайта skynet.ru. Разбор выполнен моделью, разметка для проверки собрана отдельно.</p>
+</footer>
+
+</div><!-- /main -->
+</div><!-- /shell -->
 
 <aside class="panel" id="panel" hidden aria-live="polite">
   <div class="panel-inner">
@@ -234,11 +344,6 @@
   </div>
 </div>
 
-<footer class="wrap foot">
-  <p>Посёлки, имена, адреса и разговоры — учебные. Цены и условия услуг настоящие,
-     с сайта skynet.ru. Разбор выполнен моделью, разметка для проверки собрана отдельно.</p>
-</footer>
-
 <div class="nodata" id="nodata" hidden>
   Данные не сгенерированы. Выполните <code>python tools/export_site_data.py</code>
 </div>
@@ -246,11 +351,13 @@
 <script src="data/dataset.js"></script>
 <script src="data/requests.js"></script>
 <script src="data/inbox.js"></script>
+<script src="data/script.js"></script>
 <script src="date-range.js"></script>
 <script src="visit-order.js"></script>
 <script src="accounts.js"></script>
 <script src="followups.js"></script>
 <script src="import.js"></script>
+<script src="script-review.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

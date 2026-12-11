@@ -1,6 +1,6 @@
 # Актуальное состояние SkyNet Signal
 
-Последняя проверка документа: **7 декабря 2026 года**.
+Последняя проверка документа: **11 декабря 2026 года**.
 
 Этот файл — единственный источник правды о текущем состоянии проекта. Если он
 противоречит `docs/design.md`, файлам в `memory/` или старому описанию PR,
@@ -85,7 +85,12 @@
   после которых человек вернулся с претензией; окно `Импорт разговоров`
   принимает новые смены в форматах `skynet-signal/conversations` и
   `skynet-signal/analysis` без дублей и хранит ключ GigaChat в браузере
-  (подробности — `docs/panel-accounts-inbox.md`);
+  (подробности — `docs/panel-accounts-inbox.md`); вкладка `Скрипт` показывает
+  скрипт обслуживания из `config/script.yaml` с долей провалов по каждому
+  этапу, особенностями посёлков и текстом скрипта, принимает чужой скрипт
+  файлом (JSON `skynet-signal/script` или обычный текст) и отдаёт его обратно
+  пайплайну через `tools/import_script.py` (подробности —
+  `docs/service-script.md`);
 - `web/`: альтернативный статический UI на иллюстративных кейсах.
 
 ### Оценка и воспроизводимость
@@ -147,6 +152,7 @@ python -m pytest -q
 python tools\check_isolation.py
 python eval\score.py --by-village
 python tools\export_site_data.py
+python tools\export_script.py
 python tools\export_service_requests.py
 node --test site\tests\*.test.cjs
 ```

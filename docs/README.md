@@ -26,6 +26,7 @@ API используйте `site/`; для загрузки и анализа н
 | [audio.md](audio.md) | Нарезка длинной записи, голоса и ограничения звукового слоя |
 | [p1-period-analytics.md](p1-period-analytics.md) | Анализ нескольких смен и периода |
 | [panel-accounts-inbox.md](panel-accounts-inbox.md) | Кабинеты, реестр заявок, косяки и импорт разговоров в `site/` |
+| [service-script.md](service-script.md) | Вкладка «Скрипт»: слабые места, особенности посёлков, загрузка своего скрипта |
 | [learning.md](learning.md) | Похожие консультации и наблюдение после инструктажа |
 | [data/README.md](../data/README.md) | Состав датасета и граница закрытой разметки |
 | [web/README.md](../web/README.md) | Альтернативный статический UI-прототип |

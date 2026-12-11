@@ -21,7 +21,9 @@
   var accountsApi = window.SIGNAL_ACCOUNTS;
   var followups = window.SIGNAL_FOLLOWUPS;
   var importApi = window.SIGNAL_IMPORT;
-  if (!dateRange || !visitOrder || !accountsApi || !followups || !importApi) {
+  var scriptReview = window.SIGNAL_SCRIPT_REVIEW;
+  if (!dateRange || !visitOrder || !accountsApi || !followups || !importApi ||
+      !scriptReview) {
     document.getElementById("nodata").hidden = false;
     return;
   }
@@ -57,7 +59,7 @@
      Сервера у панели нет, и притворяться, что он есть, нечестно. */
   var KEYS = {
     account: "signal.account", marks: "signal.marks", dues: "signal.dues",
-    imported: "signal.imported", token: "signal.token"
+    imported: "signal.imported", token: "signal.token", script: "signal.script"
   };
 
   function readStore(key, fallback) {
@@ -127,6 +129,13 @@
 
   rebuild();
 
+  /* Скрипт обслуживания. Эталон приезжает из config/script.yaml через
+     tools/export_script.py; загруженный оператором перекрывает его и живёт
+     только в этом браузере, пока его не отдадут пайплайну. */
+  var baseScript = window.SIGNAL_SCRIPT || null;
+  var loadedScript = readStore(KEYS.script, null);
+  var script = loadedScript || baseScript;
+
   var accounts = accountsApi.list(D.villages);
   var account = accountsApi.find(accounts, readStore(KEYS.account, accountsApi.MANAGER_ID));
 
@@ -141,7 +150,8 @@
   function metaLine() {
     var loaded = visits.length - D.visits.length;
     var text = D.totals.visits + " учебных консультаций · " +
-      D.villages.length + " посёлка · разбор от " + D.generated_at.slice(0, 10);
+      D.villages.length + " посёлка · разбор от " +
+      (D.analyzed_at || D.generated_at).slice(0, 10);
     if (loaded > 0) text += " · загружено после: " + loaded;
     return text;
   }
@@ -601,6 +611,198 @@
     }).join("");
   }
 
+  /* ---- вкладка «Скрипт обслуживания» ----------------------------------- */
+
+  /* Слабое место — это доля, а не мнение: шаг был применим к разговору, а
+     агент отметил его пропущенным или выполненным наполовину. */
+  var weakById = {};
+
+  function scriptTypes() {
+    return (baseScript && baseScript.visit_types) || {};
+  }
+
+  /* Шаги, которые агент уже умеет разбирать, — это этапы эталонного скрипта.
+     Всё остальное в загруженном файле для него новость. */
+  function knownStages() {
+    return (baseScript && baseScript.stages) || [];
+  }
+
+  function rateBar(rate) {
+    var cls = rate >= 35 ? "" : rate >= 15 ? " calm" : " ok";
+    return '<span class="rate"><span class="rate-bar' + cls + '"><i style="width:' +
+      Math.max(2, rate) + '%"></i></span>' + rate + "%</span>";
+  }
+
+  function renderScriptTiles(spots, rows) {
+    var analyzed = rows.filter(function (v) { return v.analyzed; }).length;
+    var weak = spots.filter(function (s) { return s.analyzed && s.rate >= 25; }).length;
+    var fresh = spots.filter(function (s) { return !s.analyzed; }).length;
+    var tiles = [
+      [script.stages.length, "этапов в скрипте", false],
+      [weak, "слабых мест", weak > 0],
+      [fresh, "новых для агента", false],
+      [analyzed, "разговоров сверено", false]
+    ];
+    $("script-tiles").innerHTML = tiles.map(function (t) {
+      return '<div class="tile"><div class="n' + (t[2] ? " bad" : "") + '">' + t[0] +
+        '</div><div class="k">' + esc(t[1]) + "</div></div>";
+    }).join("");
+  }
+
+  function renderWeak(spots) {
+    weakById = {};
+    spots.forEach(function (spot) { weakById[spot.id] = spot; });
+
+    $("weak-count").textContent = spots.filter(function (s) {
+      return s.analyzed && s.rate >= 25;
+    }).length + " из " + spots.length;
+
+    $("weak-rows").innerHTML = spots.map(function (spot) {
+      if (!spot.analyzed) {
+        /* Шага нет в разборе: он приехал с новым скриптом, и статистики по
+           нему не будет, пока агент не перечитает смены. */
+        return '<tr class="fresh" data-stage="' + esc(spot.id) + '">' +
+          '<td class="stage">' + esc(spot.name) +
+          '<br><span class="muted">' + esc(spot.must || "—") + "</span></td>" +
+          '<td class="num">—</td><td class="num">—</td><td class="num">—</td>' +
+          '<td class="num">—</td><td>этого шага нет у агента</td></tr>';
+      }
+      var worst = spot.villages.slice().sort(function (a, b) { return b.rate - a.rate; })[0];
+      return '<tr data-stage="' + esc(spot.id) + '">' +
+        '<td class="stage">' + esc(spot.name) +
+        '<br><span class="muted">' + esc(spot.must || "—") + "</span></td>" +
+        '<td class="num">' + spot.applicable + "</td>" +
+        '<td class="num">' + spot.missed + "</td>" +
+        '<td class="num">' + spot.partial + "</td>" +
+        '<td class="num">' + rateBar(spot.rate) + "</td>" +
+        "<td>" + (worst ? esc(accountsApi.shortName(worst.village)) + " — " +
+          worst.rate + "%" : "—") + "</td></tr>";
+    }).join("");
+  }
+
+  /* В данных покрытие лежит кодом смены. Для человека это три разные
+     ситуации на земле, и цена подключения в Выборгском районе другая. */
+  var COVERAGE = {
+    full: "сеть по всему посёлку",
+    partial: "сеть не везде",
+    vyborgsky: "Выборгский район, подключение 5000 ₽"
+  };
+
+  function renderGeo(notes) {
+    if (!notes.length) {
+      $("geo-notes").innerHTML = '<p class="hint">За выбранный период разобранных ' +
+        "разговоров нет.</p>";
+      return;
+    }
+    $("geo-notes").innerHTML = notes.map(function (row) {
+      var lines = row.notes.slice(0, 4).map(function (note) {
+        var worse = note.delta > 0;
+        return "<li>" + esc(note.name) + " — <span class=\"" +
+          (worse ? "worse" : "better") + '">' + note.rate + "%</span> " +
+          " против " + note.average + "% в среднем" +
+          ' <span class="muted">(' + note.failed + " из " + note.applicable + ")</span></li>";
+      }).join("");
+      return '<div class="geo"><h3>' + esc(accountsApi.shortName(row.village)) + "</h3>" +
+        '<p class="geo-meta">' + row.visits + " разобранных визитов · конверсия " +
+        row.conversion + "% · потеряно " + row.loss + "%" +
+        (row.coverage ? " · " + esc(COVERAGE[row.coverage] || row.coverage) : "") + "</p>" +
+        (lines ? "<ul>" + lines + "</ul>"
+               : '<p class="hint">Заметных отличий от среднего нет.</p>') +
+        "</div>";
+    }).join("");
+  }
+
+  function renderScriptText(spots) {
+    var rate = {};
+    spots.forEach(function (spot) { rate[spot.id] = spot; });
+    $("script-stages").innerHTML = script.stages.map(function (stage) {
+      var spot = rate[stage.id];
+      var tag = spot && spot.analyzed
+        ? ' <span class="tag' + (spot.rate >= 25 ? " bad" : "") + '">провал ' +
+          spot.rate + "%</span>"
+        : ' <span class="tag">новый для агента</span>';
+      var phrases = (stage.phrases || []).map(function (line) {
+        return "<li>" + esc(line) + "</li>";
+      }).join("");
+      var objections = (stage.objections || []).map(function (o) {
+        return "<li><b>" + esc(o.trigger) + "</b> — " + esc(o.answer) + "</li>";
+      }).join("");
+      return '<div class="stage"><div><h3>' + esc(stage.name) + tag + "</h3>" +
+        '<p class="must">' + esc(stage.must || "—") + "</p>" +
+        (stage.why ? '<p class="why">' + esc(stage.why) + "</p>" : "") + "</div>" +
+        "<div>" + (phrases ? '<ul class="phrases">' + phrases + "</ul>" : "") +
+        (objections ? '<ul class="phrases">' + objections + "</ul>" : "") + "</div></div>";
+    }).join("");
+  }
+
+  function renderScript(rows) {
+    if (!script || !script.stages || !script.stages.length) {
+      $("script-source").textContent = "скрипт не выгружен";
+      $("script-tab-count").textContent = "";
+      $("weak-rows").innerHTML = '<tr><td colspan="6" class="empty">' +
+        "Выполните python tools/export_script.py — панель читает " +
+        "site/data/script.js.</td></tr>";
+      $("script-stages").innerHTML = "";
+      $("geo-notes").innerHTML = "";
+      $("script-tiles").innerHTML = "";
+      return;
+    }
+    var spots = scriptReview.weakSpots(script, rows, scriptTypes(), knownStages());
+    $("script-source").textContent = loadedScript
+      ? "загружен вручную · " + (script.source || "файл")
+      : "эталонный · " + (script.source || "config/script.yaml");
+    $("script-reset").hidden = !loadedScript;
+    $("script-tab-count").textContent = script.stages.length;
+    renderScriptTiles(spots, rows);
+    renderWeak(spots);
+    renderGeo(scriptReview.geoNotes(script, rows, scriptTypes(), knownStages()));
+    renderScriptText(spots);
+  }
+
+  function openStage(id) {
+    var spot = weakById[id];
+    if (!spot) return;
+    var html = "<h3>" + esc(spot.name) + "</h3>" +
+      '<p class="sub">' + (spot.analyzed
+        ? "Применим к " + spot.applicable + " разговорам · пропущен " + spot.missed +
+          " · наполовину " + spot.partial + " · провал " + spot.rate + "%"
+        : "Шага нет в эталонном скрипте: агент начнёт его проверять после " +
+          "перезапуска разбора.") + "</p>";
+
+    html += "<p>" + esc(spot.must || "—") + "</p>";
+    if (spot.why) html += '<p class="muted">' + esc(spot.why) + "</p>";
+
+    if (spot.phrases.length) {
+      html += "<h4>Как это звучит</h4><ul class=\"extras\">" +
+        spot.phrases.map(function (line) { return "<li>" + esc(line) + "</li>"; }).join("") +
+        "</ul>";
+    }
+    if (spot.objections.length) {
+      html += "<h4>Возражения</h4><ul class=\"extras\">" +
+        spot.objections.map(function (o) {
+          return "<li><b>" + esc(o.trigger) + "</b> — " + esc(o.answer) + "</li>";
+        }).join("") + "</ul>";
+    }
+    if (spot.villages.length) {
+      html += "<h4>По посёлкам</h4><ul class=\"extras\">" +
+        spot.villages.slice().sort(function (a, b) { return b.rate - a.rate; })
+          .map(function (v) {
+            return "<li>" + esc(accountsApi.shortName(v.village)) + " — " + v.rate +
+              "% <span class=\"muted\">(" + v.failed + " из " + v.applicable + ")</span></li>";
+          }).join("") + "</ul>";
+    }
+    if (spot.examples.length) {
+      html += "<h4>Примеры</h4>" + spot.examples.map(function (ex) {
+        return '<div class="issue" data-id="' + esc(ex.visit_id) + '">' +
+          '<span class="issue-where">' + esc(accountsApi.shortName(ex.village)) +
+          "</span><b>" + esc(ex.date) + "</b><p>" + esc(ex.comment || "—") + "</p></div>";
+      }).join("");
+    }
+
+    $("panel-body").innerHTML = html;
+    $("panel").hidden = false;
+  }
+
   /* ---- панель: разбор визита ------------------------------------------ */
 
   function transcript(v, ev) {
@@ -872,15 +1074,19 @@
     renderTable(rows, claimsByVisit);
     renderApplications(requests, claimsByRequest);
     renderOversight(rows, requests);
+    renderScript(rows);
   }
 
+  var VIEWS = ["overview", "applications", "script"];
+
   function switchView(name) {
-    var applicationsActive = name === "applications";
-    $("overview-view").hidden = applicationsActive;
-    $("applications-view").hidden = !applicationsActive;
-    $("overview-tab").setAttribute("aria-selected", applicationsActive ? "false" : "true");
-    $("applications-tab").setAttribute("aria-selected", applicationsActive ? "true" : "false");
+    if (VIEWS.indexOf(name) === -1) name = "overview";
+    VIEWS.forEach(function (view) {
+      $(view + "-view").hidden = view !== name;
+      $(view + "-tab").setAttribute("aria-selected", view === name ? "true" : "false");
+    });
     $("panel").hidden = true;
+    window.scrollTo({ top: 0 });
   }
 
   function updateDateRange(changed) {
@@ -983,11 +1189,20 @@
     });
     openRequest(row.dataset.request);
   });
+  $("weak-rows").addEventListener("click", function (e) {
+    var tr = e.target.closest("tr[data-stage]");
+    if (!tr) return;
+    [].forEach.call(this.children, function (x) { x.classList.toggle("sel", x === tr); });
+    openStage(tr.dataset.stage);
+  });
   $("oversight-list").addEventListener("click", function (e) {
     var issue = e.target.closest(".issue");
     if (issue && issue.dataset.id) openVisit(issue.dataset.id);
   });
   $("panel-body").addEventListener("click", function (e) {
+    var issue = e.target.closest(".issue");
+    if (issue && issue.dataset.id) { openVisit(issue.dataset.id); return; }
+
     var open = e.target.closest("[data-open-request]");
     if (open) { openRequest(open.dataset.openRequest); return; }
 
@@ -1072,6 +1287,71 @@
     syncDateInputs();
     importStatus("Загруженное через это окно убрано. Учебные смены и inbox остались.");
     draw();
+  });
+
+  /* ---- загрузка своего скрипта ----------------------------------------- */
+
+  function scriptStatus(text, bad) {
+    var box = $("script-result");
+    box.textContent = text;
+    box.classList.toggle("bad", !!bad);
+  }
+
+  function applyScript(text, name) {
+    var result = scriptReview.parse(text);
+    if (!result.ok) {
+      scriptStatus(result.errors.join(" "), true);
+      return;
+    }
+    loadedScript = result.script;
+    loadedScript.source = name || loadedScript.source;
+    script = loadedScript;
+    if (!writeStore(KEYS.script, loadedScript)) {
+      scriptStatus("Скрипт показан, но не сохранён: браузер не дал записать.", true);
+    } else {
+      var fresh = scriptReview.weakSpots(script, currentVisits(), scriptTypes(), knownStages())
+        .filter(function (spot) { return !spot.analyzed; }).length;
+      scriptStatus("Скрипт принят: этапов " + script.stages.length +
+        (result.kind === "text" ? " (из текста)" : "") +
+        (fresh ? " · новых для агента: " + fresh +
+          " — статистика по ним появится после перезапуска разбора" : "") +
+        (result.errors.length ? " · " + result.errors.join(" ") : ""));
+    }
+    draw();
+  }
+
+  $("script-file").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () { applyScript(String(reader.result), file.name); };
+    reader.onerror = function () { scriptStatus("Файл не прочитался.", true); };
+    reader.readAsText(file, "utf-8");
+    this.value = "";
+  });
+
+  $("script-reset").addEventListener("click", function () {
+    loadedScript = null;
+    dropStore(KEYS.script);
+    script = baseScript;
+    scriptStatus("Вернул эталонный скрипт из config/script.yaml.");
+    draw();
+  });
+
+  /* Файл для пайплайна: его принимает tools/import_script.py, и только после
+     этого по новому скрипту начинает работать сам агент. */
+  $("script-download").addEventListener("click", function () {
+    if (!script) return;
+    var text = JSON.stringify(scriptReview.toPayload(script), null, 2);
+    var url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = "script.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    scriptStatus("Скачал script.json. Дальше: python tools/import_script.py script.json");
   });
 
   document.addEventListener("keydown", function (e) {
