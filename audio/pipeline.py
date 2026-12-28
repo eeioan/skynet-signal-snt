@@ -111,20 +111,56 @@ def speech_regions(x):
 # 2-3. Голоса
 # --------------------------------------------------------------------------- #
 
-def embed(x, regions):
-    """Признаки голоса: усреднённый спектральный портрет куска."""
+def raw_embed(x, regions):
+    """Признаки голоса: усреднённый спектральный портрет куска.
+
+    Без нормализации — такой вектор сравним между записями, и именно его
+    сохраняет слепок голоса менеджера (tools/enroll_manager.py).
+    """
     import librosa
     out = []
     for t0, t1 in regions:
         seg = x[int(t0 * SR):int(t1 * SR)]
         mfcc = librosa.feature.mfcc(y=seg, sr=SR, n_mfcc=20)
-        vec = np.concatenate([mfcc.mean(axis=1), mfcc.std(axis=1)])
-        out.append(vec)
-    arr = np.array(out)
+        out.append(np.concatenate([mfcc.mean(axis=1), mfcc.std(axis=1)]))
+    return np.array(out)
+
+
+def embed(x, regions):
+    """То же, но нормализовано внутри записи: так кластеризация устойчивее.
+    Между разными файлами такие векторы сравнивать нельзя."""
+    arr = raw_embed(x, regions)
     if len(arr) == 0:
         return arr
-    arr = (arr - arr.mean(axis=0)) / (arr.std(axis=0) + 1e-9)
-    return arr
+    return (arr - arr.mean(axis=0)) / (arr.std(axis=0) + 1e-9)
+
+
+def cosine(a, b):
+    na = float(np.linalg.norm(a))
+    nb = float(np.linalg.norm(b))
+    if na == 0 or nb == 0:
+        return 1.0
+    return 1.0 - float(np.dot(a, b) / (na * nb))
+
+
+def manager_from_voice(raw_vectors, labels, reference):
+    """Менеджер по слепку голоса: ближайший к образцу кластер.
+
+    Эвристика «кого слышно весь день» ломается там, где менеджер молчит, а
+    сосед зашёл на два часа поговорить. Слепок снимается за пятнадцать секунд
+    перед сменой и такой ошибки не делает.
+    """
+    reference = np.asarray(reference, dtype=float)
+    scores = {}
+    for label in sorted(set(labels)):
+        picked = [v for v, l in zip(raw_vectors, labels) if l == label]
+        if not len(picked):
+            continue
+        scores[label] = cosine(np.mean(picked, axis=0), reference)
+    if not scores:
+        return None, {}
+    best = min(scores, key=lambda k: scores[k])
+    return best, scores
 
 
 def cluster_voices(vectors, threshold=0.45):
@@ -249,19 +285,70 @@ class Recognizer:
 # Конвейер
 # --------------------------------------------------------------------------- #
 
-def run(audio_path, shift_id, out_path, model_size="small", no_asr=False):
+def load_voice(path):
+    """Слепок голоса менеджера, снятый tools/enroll_manager.py."""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    return payload.get("name", ""), np.asarray(payload["vector"], dtype=float)
+
+
+def empty_report(audio_path, shift_id, out_path, duration, why):
+    """Отчёт по куску, в котором разбирать нечего.
+
+    Так выглядит обед, раннее утро и кусок, записанный при выключенном
+    микрофоне. Это нормальная часть смены, а не сбой: кусок остаётся в учёте
+    со своей длительностью и причиной, а разбор идёт дальше. Раньше такой
+    кусок ронял весь конвейер на поиске менеджера среди пустого списка.
+    """
+    result = {
+        "shift_id": shift_id,
+        "source": "audio",
+        "recording": {"file": Path(audio_path).name, "duration_s": round(duration, 1)},
+        "visits": [],
+        "rejected": [{"why": why}],
+        "stats": {"regions": 0, "speech_s": 0.0, "voices": 0, "visits": 0,
+                  "rejected": 1},
+    }
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(result, ensure_ascii=False, indent=2),
+                        encoding="utf-8")
+    print(why)
+    print("результат:", out_path)
+    return result
+
+
+def run(audio_path, shift_id, out_path, model_size="small", no_asr=False, voice=None):
     x = load_audio(audio_path)
     duration = len(x) / SR
     regions = speech_regions(x)
     speech_s = sum(b - a for a, b in regions)
     print("запись {d:.0f} с, речи найдено {s:.0f} с ({p:.1f}%), кусков {n}".format(
-        d=duration, s=speech_s, p=speech_s / duration * 100, n=len(regions)))
+        d=duration, s=speech_s, p=speech_s / max(duration, 1e-9) * 100,
+        n=len(regions)))
 
+    if not regions:
+        return empty_report(audio_path, shift_id, out_path, duration,
+                            "в записи нет речи: тишина или выключенный микрофон")
+
+    raw = raw_embed(x, regions)
     vectors = embed(x, regions)
     labels = cluster_voices(vectors)
+    if not len(labels):
+        return empty_report(audio_path, shift_id, out_path, duration,
+                            "речь нашлась, но голоса не разобрались")
     manager, spread, talk = find_manager(labels, regions, duration)
-    print("голосов: {v}, менеджер — кластер {m} (слышен в {b} отрезках по 10 мин)".format(
-        v=len(set(labels)), m=manager, b=spread[manager]))
+    how = "слышен в {b} отрезках по 10 мин".format(b=spread[manager])
+    if voice is not None:
+        name, reference = load_voice(voice)
+        by_voice, scores = manager_from_voice(raw, labels, reference)
+        if by_voice is not None:
+            how = "по слепку голоса{n}, расстояние {d:.3f}".format(
+                n=" " + name if name else "", d=scores[by_voice])
+            if by_voice != manager:
+                how += " (эвристика указывала на кластер {m})".format(m=manager)
+            manager = by_voice
+    print("голосов: {v}, менеджер — кластер {m} ({h})".format(
+        v=len(set(labels)), m=manager, h=how))
 
     rec = None if no_asr else Recognizer(model_size)
 
@@ -330,8 +417,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--model", default="small", help="размер модели faster-whisper")
     ap.add_argument("--no-asr", action="store_true", help="только нарезка и голоса")
+    ap.add_argument("--voice", default=None,
+                    help="слепок голоса менеджера из tools/enroll_manager.py")
     args = ap.parse_args()
-    run(args.audio, args.shift_id, args.out, args.model, args.no_asr)
+    run(args.audio, args.shift_id, args.out, args.model, args.no_asr, args.voice)
 
 
 if __name__ == "__main__":
