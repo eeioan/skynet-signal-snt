@@ -261,6 +261,40 @@ def role_map(session_labels, manager, talk_in_session):
 # 4. Распознавание
 # --------------------------------------------------------------------------- #
 
+# Whisper, не найдя в куске речи, не молчит, а дописывает то, чем были
+# нашпигованы субтитры в обучающей выборке. На записи из вагончика — шум
+# генератора, дождь, хлопок двери — это вылезает постоянно, и такая строка
+# неотличима от реплики: она попадёт в разбор, в заявку и в отчёт
+# руководителю. Поэтому известные штампы вычёркиваются по списку.
+HALLUCINATIONS = (
+    "редактор субтитров",
+    "корректор",
+    "субтитры сделал",
+    "субтитры создавал",
+    "субтитры и перевод",
+    "продолжение следует",
+    "подписывайтесь на канал",
+    "подпишись на канал",
+    "спасибо за просмотр",
+    "ставьте лайки",
+    "добро пожаловать на канал",
+    "dimatorzok",
+    "amara.org",
+)
+
+
+def is_hallucination(text: str) -> bool:
+    """Это не реплика, а штамп, которым whisper заполняет тишину."""
+    low = " ".join(text.lower().split())
+    if not low:
+        return False
+    if any(mark in low for mark in HALLUCINATIONS):
+        return True
+    # «Да. Да. Да. Да.» — так выглядит зацикливание на ровном шуме.
+    words = low.replace(".", " ").replace(",", " ").split()
+    return len(words) >= 6 and len(set(words)) == 1
+
+
 class Recognizer:
     """faster-whisper, если установлен. Иначе отдаёт пустой текст."""
 
@@ -278,7 +312,12 @@ class Recognizer:
         segments, _ = self.model.transcribe(
             audio, language="ru", beam_size=5, vad_filter=False,
             condition_on_previous_text=False)
-        return " ".join(s.text.strip() for s in segments).strip()
+        text = " ".join(s.text.strip() for s in segments).strip()
+        if is_hallucination(text):
+            # Пустая реплика дальше по конвейеру отбрасывается как
+            # нераспознанная — это честнее выдуманного текста.
+            return ""
+        return text
 
 
 # --------------------------------------------------------------------------- #
