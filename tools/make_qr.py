@@ -27,7 +27,7 @@ from reportlab.pdfgen import canvas
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "presentation"
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://217.147.15.75/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://194.32.241.225/"
 TITLE = "SkyNet Signal"
 SUB = "Аудиоаналитика выездных консультаций"
 TEAM = "52 оттенка вайбкодинга"
