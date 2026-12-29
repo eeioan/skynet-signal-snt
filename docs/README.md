@@ -25,6 +25,7 @@ API используйте `site/`; для загрузки и анализа н
 | [git-workflow.md](git-workflow.md) | Практические команды Git для этого репозитория |
 | [audio.md](audio.md) | Нарезка длинной записи, голоса и ограничения звукового слоя |
 | [pilot-architecture.md](pilot-architecture.md) | Запись с микрофона, слепок голоса, стек агента и план пилота |
+| [ml-platform.md](ml-platform.md) | Разговор с владельцами: четыре голоса в параллель, замкнутый контур, микросервис и API |
 | [p1-period-analytics.md](p1-period-analytics.md) | Анализ нескольких смен и периода |
 | [panel-accounts-inbox.md](panel-accounts-inbox.md) | Кабинеты, реестр заявок, косяки и импорт разговоров в `site/` |
 | [service-script.md](service-script.md) | Вкладка «Скрипт»: слабые места, особенности посёлков, загрузка своего скрипта |
